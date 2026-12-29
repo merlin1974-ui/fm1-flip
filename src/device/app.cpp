@@ -9,6 +9,7 @@
 #include "device/web_asset.h"
 #include "device/trust.h"
 #include "device/catalogue.h"
+#include "device/catalogue_limits.h"
 #include "device/catalogue_seed.h"
 #include "device/library_http.h"
 #include "fm1/package.hpp"
@@ -27,22 +28,34 @@
 #include <Preferences.h>
 #include <mbedtls/sha256.h>
 #include <atomic>
+#include <new>
 #include <cerrno>
 #ifdef FM1_CARDPUTER
 #include <M5Cardputer.h>
 #undef DISPLAY
 #define DISPLAY M5Cardputer.Display
+#elif defined(FM1_WAVESHARE_206)
+#include "device/board_waveshare_206.h"
+#include "device/touch_canvas.h"
+#include "device/touch_ui.h"
+#undef DISPLAY
+#define DISPLAY device::board::display
 #else
 #include <M5Unified.h>
 #undef DISPLAY
 #define DISPLAY M5.Display
 #endif
 namespace device { namespace {
-constexpr size_t MAX_ENTRIES=512, CATALOGUE_LIMIT=1024*1024, PACKAGE_LIMIT=4*1024*1024;
+constexpr size_t MAX_ENTRIES=CATALOGUE_ENTRIES, CATALOGUE_LIMIT=CATALOGUE_BYTES, PACKAGE_LIMIT=4*1024*1024;
 uint64_t reserveBytes(){return transportBackupReserve();}
 struct Entry { String id,name,author,description,tags,version,hubUrl,sourceUrl,projectUrl,releaseUrl,license,packageUrl,sha256,path,chip,date,artworkUrl; uint32_t size=0,popularity=0; bool favorite=false,downloadable=false,beta=false,popularityKnown=false; };
 struct EntryIndex { uint32_t offset=0,packageKey=0; String localPath;gallery::SortKey sort; };
-EntryIndex entryIndex[MAX_ENTRIES]; size_t entryCount=0;JsonDocument favorites;uint32_t favoriteGeneration=0;
+#ifdef FM1_WAVESHARE_206
+EntryIndex* entryIndex=nullptr; // PSRAM, allocated in appSetup
+#else
+EntryIndex entryIndex[MAX_ENTRIES];
+#endif
+size_t entryCount=0;JsonDocument favorites;uint32_t favoriteGeneration=0;
 fs::FS* disk=nullptr; bool storageReady=false; WebServer server(80); Preferences preferences;
 String catalogueSource="https://thefirmwarehub.com/catalog.json",catalogueAttribution="The Firmware Hub",catalogueLicense="CC-BY-4.0";
 bool wifiEnabled=false, webConfigured=false;int pendingWifiPower=-1;
@@ -308,7 +321,12 @@ void toggleFavorite(size_t index){favoriteGeneration++;Entry e=readEntry(index);
 bool filterMatches(const Entry& e,const String& category,const String& release,const String& compatibility,uint32_t flash){return gallery::categoryMatches(e.tags.c_str(),category.c_str())&&gallery::releaseMatches(e.beta,release.c_str())&&(compatibility=="all"||compatibility==gallery::status(gallery::compatibility(e.chip.c_str(),flash)));}
 bool matches(const Entry& e){if(savedOnly&&e.path.isEmpty())return false;if(favoritesOnly&&!e.favorite)return false;if(!filterMatches(e,categoryFilter,releaseFilter,compatibilityFilter,transportFlashId()))return false;String text=e.name+" "+e.author+" "+e.description+" "+e.tags;text.toLowerCase();String q=query;q.toLowerCase();return text.indexOf(q)>=0;}
 void sortIndices(size_t* indices,size_t count,const String& order){std::sort(indices,indices+count,[&](size_t a,size_t b){return gallery::less(entryIndex[a].sort,entryIndex[b].sort,gallery::sortMode(order.c_str()),a,b);});}
-size_t matched[MAX_ENTRIES],matchedCount=0,matchScan=0;bool searching=false;String matchedQuery,matchedControls;bool matchedSaved=false,matchedFavorites=false;uint32_t matchedGeneration=UINT32_MAX;size_t matchedEntries=SIZE_MAX;
+#ifdef FM1_WAVESHARE_206
+size_t* matched=nullptr;
+#else
+size_t matched[MAX_ENTRIES];
+#endif
+size_t matchedCount=0,matchScan=0;bool searching=false;String matchedQuery,matchedControls;bool matchedSaved=false,matchedFavorites=false;uint32_t matchedGeneration=UINT32_MAX;size_t matchedEntries=SIZE_MAX;
 void ensureMatches(){String controls=categoryFilter+"|"+releaseFilter+"|"+compatibilityFilter+"|"+sortOrder+"|"+String(transportFlashId());if(matchedControls==controls&&matchedQuery==query&&matchedSaved==savedOnly&&matchedFavorites==favoritesOnly&&matchedGeneration==favoriteGeneration&&matchedEntries==entryCount)return;matchedControls=controls;matchedCount=0;matchScan=0;searching=true;matchedQuery=query;matchedSaved=savedOnly;matchedFavorites=favoritesOnly;matchedGeneration=favoriteGeneration;matchedEntries=entryCount;}
 void searchTick(){
  ensureMatches();if(!searching)return;
@@ -381,6 +399,8 @@ void configureWeb(){
  server.on("/api/library",HTTP_GET,[]{if(!storageReady||locked())return reject(409,"Storage unavailable or busy");
 #ifdef FM1_CARDPUTER
   serveStoredPackages(server,*disk,"Cardputer SD card");
+#elif defined(FM1_WAVESHARE_206)
+  serveStoredPackages(server,*disk,"Waveshare 2.06 internal storage");
 #else
   serveStoredPackages(server,*disk,"StickS3 internal storage");
 #endif
@@ -388,9 +408,9 @@ void configureWeb(){
  server.on("/api/status",HTTP_GET,[]{JsonDocument d;auto s=transportStatus();d["firmwareProduct"]=s.firmwareProduct;d["firmwareLive"]=s.firmwareLive;d["firmwareKnown"]=s.firmwareKnown;d["mode"]=transportModeName(s.mode);d["stage"]=s.stage;d["detail"]=s.detail;d["completed"]=s.completed;d["total"]=s.total;{xSemaphoreTake(jobMutex,portMAX_DELAY);d["importStage"]=jobStage;d["importDetail"]=jobDetail;if(jobBusy.load()){d["stage"]=jobStage;d["detail"]=jobDetail;d["completed"]=jobCompleted;d["total"]=jobTotal;}xSemaphoreGive(jobMutex);}if(pendingAction.active()){d["stage"]="Confirm on device";d["detail"]=pendingAction.snapshot().label;}d["confirmationPending"]=pendingAction.active();d["heapFree"]=ESP.getFreeHeap();d["heapMinimum"]=ESP.getMinFreeHeap();d["workerStackWatermark"]=workerStack.load();d["transportStackWatermark"]=transportStackWatermark();d["targetFlashId"]=transportFlashId();d["wifiEnabled"]=wifiEnabled;d["networkConfirmationPending"]=networkPrompt;d["apEnabled"]=apEnabled;d["wifiResult"]=wifiResult;d["wifiJoining"]=wifiConnecting;d["wifiDisconnectReason"]=wifiDisconnectReason.load();d["canCancel"]=transportCanCancel()||(jobBusy.load()&&!uploadOwned);d["busy"]=locked();d["storageReady"]=storageReady;d["free"]=freeSpace();d["backupReserve"]=reserveBytes();d["ap"]=WiFi.softAPIP().toString();d["station"]=WiFi.localIP().toString();sendJson(d);});
  server.on("/api/catalogue",HTTP_GET,[]{
  if(!storageReady||jobBusy.load()||transportStatus().busy)return reject(409,"Storage unavailable or catalogue busy");
- size_t result[MAX_ENTRIES],total=0,offset=std::max<long>(0,server.arg("offset").toInt());String q=server.arg("q");q.toLowerCase();String mode=server.arg("filter"),category=server.arg("category"),release=server.arg("release"),compatibility=server.arg("compatibility");if(category.isEmpty())category="all";if(release.isEmpty())release="all";if(compatibility.isEmpty())compatibility="all";bool onlySaved=server.arg("view")=="saved"||mode=="saved";uint32_t flash=transportFlashId();
+ std::vector<size_t> result(MAX_ENTRIES);size_t total=0,offset=std::max<long>(0,server.arg("offset").toInt());String q=server.arg("q");q.toLowerCase();String mode=server.arg("filter"),category=server.arg("category"),release=server.arg("release"),compatibility=server.arg("compatibility");if(category.isEmpty())category="all";if(release.isEmpty())release="all";if(compatibility.isEmpty())compatibility="all";bool onlySaved=server.arg("view")=="saved"||mode=="saved";uint32_t flash=transportFlashId();
  for(size_t i=0;i<entryCount;i++){auto e=readEntry(i);String text=e.name+" "+e.author+" "+e.description+" "+e.tags;text.toLowerCase();if((onlySaved&&e.path.isEmpty())||(mode=="favorite"&&!e.favorite)||!filterMatches(e,category,release,compatibility,flash)||text.indexOf(q)<0)continue;result[total++]=i;}
- sortIndices(result,total,server.arg("sort"));JsonDocument d;d["schemaVersion"]=1;d["retrievedAt"]=retrievedAt;d["sourceUrl"]=catalogueSource;d["attribution"]=catalogueAttribution;d["license"]=catalogueLicense;d["targetFlashId"]=flash;auto cats=d["categories"].to<JsonArray>();for(size_t i=0;i<categoryCount;i++)cats.add(categories[i]);auto a=d["entries"].to<JsonArray>();
+ sortIndices(result.data(),total,server.arg("sort"));JsonDocument d;d["schemaVersion"]=1;d["retrievedAt"]=retrievedAt;d["sourceUrl"]=catalogueSource;d["attribution"]=catalogueAttribution;d["license"]=catalogueLicense;d["targetFlashId"]=flash;auto cats=d["categories"].to<JsonArray>();for(size_t i=0;i<categoryCount;i++)cats.add(categories[i]);auto a=d["entries"].to<JsonArray>();
  for(size_t n=offset;n<total&&a.size()<16;n++){auto e=readEntry(result[n]);auto o=a.add<JsonObject>();o["id"]=e.id;o["name"]=e.name;o["author"]=e.author;o["description"]=e.description;o["version"]=e.version;o["hubUrl"]=e.hubUrl;o["sourceUrl"]=e.sourceUrl;o["projectUrl"]=e.projectUrl;o["releaseUrl"]=e.releaseUrl;o["license"]=e.license;o["downloadable"]=e.downloadable;o["downloadReason"]=e.downloadable?String():downloadReason(e);o["size"]=e.size;o["saved"]=!e.path.isEmpty();o["favorite"]=e.favorite;o["tags"].to<JsonArray>().add(e.tags);o["chip"]=e.chip;o["beta"]=e.beta;o["date"]=e.date;o["compatibility"]=gallery::status(gallery::compatibility(e.chip.c_str(),flash));o["hardwareTested"]=false;o["artworkUrl"]=e.artworkUrl;if(e.popularityKnown)o["hubInstalls"]=e.popularity;else o["hubInstalls"]=nullptr;o["path"]=e.path;}
  d["total"]=total;d["offset"]=offset;d["limit"]=16;sendJson(d);});
  server.on("/api/favorite",HTTP_POST,[]{if(!storageReady||locked())return reject(409,"Storage busy");for(size_t i=0;i<entryCount;i++)if(readEntry(i).id==server.arg("id")){toggleFavorite(i);dirty=true;return reject(200,"Favorite updated");}reject(404,"Unknown entry");});
@@ -510,6 +530,13 @@ void chooseAction() {
 void exportTick(){if(!exportActive)return;uint32_t tickStart=millis();for(int chunk=0;chunk<8&&exportFile.available()&&exportClient.connected()&&millis()-tickStart<20;chunk++){uint8_t buffer[1024];size_t got=exportFile.read(buffer,sizeof(buffer));if(!got)break;size_t sent=exportClient.write(buffer,got);if(sent!=got){exportClient.stop();exportFile.close();exportActive=false;return;}exportLast=millis();}if(!exportFile.available()||!exportClient.connected()||millis()-exportLast>10000){exportFile.close();exportClient.stop();exportActive=false;}}
 } // namespace
 void appSetup(){
+#ifdef FM1_WAVESHARE_206
+ board::begin();
+ entryIndex=static_cast<EntryIndex*>(ps_malloc(sizeof(EntryIndex)*MAX_ENTRIES));
+ matched=static_cast<size_t*>(ps_malloc(sizeof(size_t)*MAX_ENTRIES));
+ if(!entryIndex||!matched){DISPLAY.println("PSRAM unavailable. Restart the device.");while(true)delay(1000);}
+ for(size_t i=0;i<MAX_ENTRIES;i++)new(&entryIndex[i]) EntryIndex();
+#else
  auto cfg=M5.config();cfg.internal_spk=false;cfg.internal_mic=false;
 #ifdef FM1_CARDPUTER
  // M5Unified/M5GFX detect original versus ADV before using this fallback.
@@ -525,6 +552,7 @@ void appSetup(){
  M5Cardputer.begin(cfg,true);DISPLAY.setRotation(0); // Panel already has a 90-degree mounting offset.
 #else
  M5.begin(cfg);DISPLAY.setRotation(1);
+#endif
 #endif
  beginLocalDisplay();
  jobMutex=xSemaphoreCreateMutex();preferences.begin("fm1-switcher",false);
@@ -558,7 +586,7 @@ bool cardputerBackPressed() {
 void appLoop() {
 #ifdef FM1_CARDPUTER
     M5Cardputer.update();
-#else
+#elif !defined(FM1_WAVESHARE_206)
     M5.update();
 #endif
     if(pendingWifiPower>=0 && int32_t(millis()-hotspotChangeAt)>=0){setWifiPower(pendingWifiPower!=0);pendingWifiPower=-1;}
@@ -571,7 +599,13 @@ void appLoop() {
 
 #ifndef FM1_CARDPUTER
     static local::StickButtons stickButtons;
+#ifdef FM1_WAVESHARE_206
+    // PWR takes the role of button A and BOOT of button B.
+    const bool a = board::powerPressed(), b = board::bootPressed();
+    const auto touchEvent = pollTouch(a || b);
+#else
     const bool a = M5.BtnA.isPressed(), b = M5.BtnB.isPressed();
+#endif
     const auto stickAction = stickButtons.update(a, b, millis(), searchPicker ? 150 : 300);
 #endif
     auto transport = transportStatus();
@@ -582,6 +616,9 @@ void appLoop() {
         // The progress display stays visible, but Home becomes the return view.
         if (stickAction == local::StickAction::Actions) showHome();
         if (stickAction == local::StickAction::Back) cancelOperation();
+#ifdef FM1_WAVESHARE_206
+        if (touchEvent.gesture == touch::Gesture::Tap && touchEvent.target.hit == touch::Hit::Cancel) cancelOperation();
+#endif
 #endif
         paintLocalTick();
         delay(2);
@@ -642,6 +679,10 @@ void appLoop() {
     default: break;
     }
     confirmHeld = stickButtons.confirmHeld(a, b);
+#ifdef FM1_WAVESHARE_206
+    handleTouch(touchEvent);
+    confirmHeld = confirmHeld || touchTracker.holdingConfirm();
+#endif
 #endif
 
     if (confirmInstall && heldAction != pendingAction.generation()) {
@@ -672,6 +713,10 @@ void appLoop() {
             }
         }
     }
+#ifdef FM1_WAVESHARE_206
+    const uint32_t holdStarted = confirmInstall ? heldSince : localConfirmation != LocalConfirmation::None ? localHeldSince : 0;
+    showHoldProgress(holdStarted ? millis() - holdStarted : 0);
+#endif
     paintLocalTick();
     delay(2);
 }

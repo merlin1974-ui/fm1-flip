@@ -3,6 +3,8 @@
 #pragma once
 
 #include <ArduinoJson.h>
+#include "../include/device/catalogue_limits.h"
+using namespace device;
 #include <regex.h>
 #include <cstring>
 #include <fstream>

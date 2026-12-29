@@ -12,9 +12,15 @@ struct PackageChoice { String path; uint32_t size; String label; };
 
 // M5Cardputer.Display is a reference initialized by another global constructor.
 // The underlying M5.Display object has a stable address before any constructors.
+#ifndef FM1_WAVESHARE_206
 M5Canvas screenBuffer(&M5.Display);
+#else
+M5Canvas screenBuffer(&DISPLAY);
+#endif
 #ifdef FM1_CARDPUTER
 ui::BufferedCanvas<M5Canvas> screenCanvas(screenBuffer, true);
+#elif defined(FM1_WAVESHARE_206)
+ui::TouchCanvas<M5Canvas, lgfx::IFont> screenCanvas(screenBuffer, &fonts::DejaVu18, &fonts::DejaVu24);
 #else
 ui::BufferedCanvas<M5Canvas> screenCanvas(screenBuffer, false);
 #endif
@@ -36,6 +42,11 @@ StorageGroup storagePackages, storageBackups, storageLogs, storageOther;
 size_t storageSelected = 0, packageSelected = 0;
 bool backupsFromStorage = false;
 constexpr size_t STORAGE_ROWS = 6;
+#ifdef FM1_WAVESHARE_206
+constexpr size_t DETAIL_CHARS = 640;
+#else
+constexpr size_t DETAIL_CHARS = 180;
+#endif
 size_t localInfoOffset = 0;
 size_t wifiSelected = 0, backupSelected = 0, backupAction = 0, historySelected = 0;
 uint8_t mainTab = 0;
@@ -655,8 +666,10 @@ String actionSubtitle(size_t index) {
 
 void appendWindow(ui::Frame& frame, const std::vector<ui::Row>& rows, size_t current) {
     size_t begin = current > 1 ? current - 1 : 0;
-    if (begin + 3 > rows.size()) begin = rows.size() > 3 ? rows.size() - 3 : 0;
-    for (size_t i = begin; i < rows.size() && frame.rows.size() < 3; ++i) {
+    if (begin + ui::LIST_ROWS > rows.size()) begin = rows.size() > ui::LIST_ROWS ? rows.size() - ui::LIST_ROWS : 0;
+    frame.firstRow = begin;
+    frame.rowTotal = rows.size();
+    for (size_t i = begin; i < rows.size() && frame.rows.size() < ui::LIST_ROWS; ++i) {
         auto row = rows[i];
         row.selected = i == current;
         frame.rows.push_back(row);
@@ -925,7 +938,7 @@ ui::Frame buildLocalFrame(const TransportStatus& transport) {
             frame.heading = standard(entry.name);
             frame.subtitle = standard(String(entry.beta ? "Beta" : "Non-beta") + " / chip " + gallery::status(gallery::compatibility(entry.chip.c_str(), transportFlashId())));
             detailOffset = std::min<size_t>(detailOffset, entry.description.length());
-            frame.body = standard(entry.description.substring(detailOffset, detailOffset + 180));
+            frame.body = standard(entry.description.substring(detailOffset, detailOffset + DETAIL_CHARS));
         }
         #ifdef FM1_CARDPUTER
         frame.footer = ";/. Scroll / Options Esc/, Back";
@@ -946,8 +959,10 @@ ui::Frame buildLocalFrame(const TransportStatus& transport) {
         frame.body = mainTab == 1 ? "Choose firmware in Discover, then Download package. It will stay available offline." : "Clear search or filters. For a fresh catalogue, connect Wi-Fi and choose Refresh catalogue.";
     } else {
         size_t begin = selected > 1 ? selected - 1 : 0;
-        if (begin + 3 > count) begin = count > 3 ? count - 3 : 0;
-        for (size_t position = begin; position < count && frame.rows.size() < 3; ++position) {
+        if (begin + ui::LIST_ROWS > count) begin = count > ui::LIST_ROWS ? count - ui::LIST_ROWS : 0;
+        frame.firstRow = begin;
+        frame.rowTotal = count;
+        for (size_t position = begin; position < count && frame.rows.size() < ui::LIST_ROWS; ++position) {
             auto entry = readEntry(matched[position]);
             String badge = entry.favorite ? "*" : !entry.path.isEmpty() ? "SAVED" : entry.beta ? "BETA" : "";
             frame.rows.push_back({standard(entry.name), standard(entry.author + " / " + entry.version), standard(badge), position == selected});
@@ -957,10 +972,19 @@ ui::Frame buildLocalFrame(const TransportStatus& transport) {
     return frame;
 }
 
+#ifdef FM1_WAVESHARE_206
+#include "touch_app.inc"
+#endif
+
 void draw() {
     if (!screenReady) return;
     ui::Frame frame = buildLocalFrame(transportStatus());
+#ifdef FM1_WAVESHARE_206
+    addTouchControls(frame);
+    if (repaintGate.needsPaint(frame, millis())) paintTouch(frame);
+#else
     ui::renderIfChanged(frame, screenCanvas, repaintGate, millis());
+#endif
     dirty = repaintGate.deferred();
     lastPaint = millis();
 }
@@ -1033,7 +1057,11 @@ void beginLocalDisplay() {
             return;
         }
     }
+#ifdef FM1_WAVESHARE_206
+    if (indexed) screenBuffer.setColorDepth(4);
+#else
     screenCanvas.setIndexed(indexed);
+#endif
     if (indexed) {
         screenBuffer.createPalette();
         for (uint8_t i = 0; i < 16; ++i) screenBuffer.setPaletteColor(i, ui::rgb(static_cast<ui::Color>(i)));
@@ -1046,5 +1074,9 @@ void beginLocalDisplay() {
     boot.heading = "Opening your library";
     boot.body = "Loading your firmware library.";
     boot.footer = "One moment...";
+#ifdef FM1_WAVESHARE_206
+    paintTouch(boot);
+#else
     ui::render(boot, screenCanvas);
+#endif
 }

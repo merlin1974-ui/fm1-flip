@@ -1,0 +1,7 @@
+# Name, Type, SubType, Offset, Size, Flags
+# The board has 32 MB of flash; everything stays below 16 MB so that no
+# 32-bit flash addressing is needed.
+nvs,data,nvs,0x9000,0x5000,
+phy_init,data,phy,0xe000,0x1000,
+app0,app,factory,0x10000,0x400000,
+spiffs,data,spiffs,0x410000,0x800000,

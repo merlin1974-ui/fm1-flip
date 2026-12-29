@@ -1,6 +1,6 @@
 # FM-1 Flip
 
-A portable M-VAVE FM-1 firmware manager for **M5Stack StickS3, Cardputer ADV, and original Cardputer**. Browse firmware, download packages, install them on an FM-1, and optionally save backups without a computer. A local web interface is also available.
+A portable M-VAVE FM-1 firmware manager for **M5Stack StickS3, Cardputer ADV, original Cardputer, and Waveshare ESP32-S3-Touch-AMOLED-2.06**. Browse firmware, download packages, install them on an FM-1, and optionally save backups without a computer. A local web interface is also available.
 
 <img src="docs/fm1-flip.png" alt="FM-1 Flip" width="500" style="max-width: 100%; height: auto;">
 
@@ -12,8 +12,9 @@ Download precompiled binaries from [GitHub Releases](https://github.com/chrisdia
 | --- | --- | --- |
 | Cardputer / Cardputer ADV | [Installation, keyboard controls and SD imports](docs/CARDPUTER.md) | `fm1-flip-cardputer.bin` |
 | StickS3 | [Installation, button controls and text entry](docs/STICKS3.md) | `fm1-flip-sticks3.bin` |
+| Waveshare ESP32-S3-Touch-AMOLED-2.06 (not yet tested with an FM-1) | [Flashing, touch and button controls](docs/WAVESHARE-206.md) | [`fm1-flip-waveshare-206.bin`](firmware/waveshare-206) (in this repository, not in Releases) |
 
-Both merged binaries support current M5Launcher or standalone flashing at **`0x0`**. Standalone flashing replaces Launcher and its partition layout/settings. Cardputer uses a FAT32 microSD card; StickS3 uses internal storage. See [M5Launcher installation and packaging](docs/M5LAUNCHER.md) for details.
+The StickS3 and Cardputer binaries support current M5Launcher or standalone flashing at **`0x0`**. Standalone flashing replaces Launcher and its partition layout/settings. Cardputer uses a FAT32 microSD card; StickS3 uses internal storage. See [M5Launcher installation and packaging](docs/M5LAUNCHER.md) for details.
 
 ## Using FM-1 Flip
 

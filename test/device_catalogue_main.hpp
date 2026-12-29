@@ -33,7 +33,7 @@ int main(int argc,char**argv){
  File duplicate("{\"schemaVersion\":1,\"entries\":[{\"id\":\"x\",\"name\":\"X\"},{\"id\":\"x\",\"name\":\"X\"}]}");assert(!scanCatalogue(duplicate,CatalogueVisitor()).empty());
  File trailing(out.bytes+"garbage");assert(!scanCatalogue(trailing,CatalogueVisitor()).empty());
  File missingSchema("{\"entries\":[]}");assert(!scanCatalogue(missingSchema,CatalogueVisitor()).empty());
- File oversized(String(1024*1024+1,' '));assert(!scanCatalogue(oversized,CatalogueVisitor()).empty());
+ File oversized(String(CATALOGUE_BYTES+1,' '));assert(!scanCatalogue(oversized,CatalogueVisitor()).empty());
  File reserveRaw(data),reserveOut("");assert(!normalize(reserveRaw,reserveOut,[]{return 0;}).empty());
  std::cout<<"Device catalogue: "<<count<<" entries, "<<checkedPatterns<<" compiled asset patterns, "<<external<<" external; offset lookup, duplicate IDs, trailing data, schema, size and backup reserve passed\n";
 }
