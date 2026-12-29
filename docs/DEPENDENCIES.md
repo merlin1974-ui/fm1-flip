@@ -22,3 +22,7 @@ References: [ESP-IDF 5.5.2 enumeration implementation](https://github.com/espres
 Cardputer's rebuilt SDK uses asymmetric mbedTLS records (16 KiB incoming, 4 KiB outgoing) and dynamic TX/RX buffers. The IDF `components/mbedtls/CMakeLists.txt` interface linker wrappers are explicitly carried into the Arduino build because HybridCompile exports archives without those link options. `tools/check_tls_memory.py --elf .pio/build/cardputer/firmware.elf` verifies the policy and linked hooks. The default PEM trust text stays in flash; a user-supplied CA file remains supported. Certificate verification is unchanged.
 
 HybridCompile also omits nested mbedTLS archives from its copy step. The project post-link hook exports rebuilt TLS/crypto/X.509/curve archives under Arduino's expected names before IDF cleanup. In particular, the nested TLS archive must be `libmbedtls_2.a`, while the top-level IDF component remains `libmbedtls.a`. Archive hashes in the ignored `.cache/tls-sdk-cardputer.json` are checked by the TLS validation command so new configuration cannot silently link stock TLS code. DTLS is disabled on Cardputer because the dynamic TLS implementation requires it; this application uses HTTPS, not DTLS.
+
+## Browser installer
+
+`flasher/` uses the unmodified esptool-js 0.8.1 browser bundle in `third_party/esptool-js` (Apache-2.0). It is stored here rather than loaded from a CDN, so the published page runs only code from this repository. Nothing from it is linked into the firmware.

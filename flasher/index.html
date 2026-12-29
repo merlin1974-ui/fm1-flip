@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Install FM-1 Flip on the Waveshare 2.06</title>
+<meta name="description" content="Install or update FM-1 Flip on the Waveshare ESP32-S3-Touch-AMOLED-2.06 from the browser.">
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;font:16px/1.55 system-ui,sans-serif;color:#e7edf5;background:#0d131d;--panel:#151e2b;--border:#2a3648;--muted:#a3b1c4;--accent:#9becb3;--warn:#ffd28d;--bad:#ffaaa5}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{max-width:680px;margin:auto;padding:32px 20px 56px}
+h1{font-size:28px;line-height:1.2;letter-spacing:-.6px;margin:0 0 8px}h2{font-size:18px;margin:32px 0 10px}p{margin:0 0 12px}
+a{color:#a0ccff}.muted{color:var(--muted)}
+ol{margin:0;padding-left:24px}li{margin-bottom:8px}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:10px}
+.choice{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--panel);cursor:pointer}
+.choice:has(input:checked){border-color:var(--accent)}
+.choice input{margin:5px 0 0;accent-color:var(--accent);flex:none}.choice span{display:block}.choice .muted{font-size:14px}
+button{font:inherit;font-weight:650;border:0;border-radius:10px;padding:12px 22px;background:var(--accent);color:#102019;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #a0ccff;outline-offset:2px}
+progress{width:100%;height:12px;accent-color:var(--accent);margin-top:18px}
+#status{margin:14px 0 0;white-space:pre-line}#status[data-kind=error]{color:var(--bad)}#status[data-kind=done]{color:var(--accent)}
+.notice{padding:14px 16px;border:1px solid #66523c;border-radius:10px;color:var(--warn)}
+details{margin-top:18px}summary{cursor:pointer;color:var(--muted)}
+pre{font-size:12px;line-height:1.45;background:#080c13;border:1px solid var(--border);border-radius:10px;padding:12px;max-height:260px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<h1>Install FM-1 Flip</h1>
+<p class="muted">For the Waveshare ESP32-S3-Touch-AMOLED-2.06 only. This page does not flash the FM-1 itself or the M5Stack boards.</p>
+
+<p class="notice" id="unsupported" hidden>This browser can't reach USB devices. Open this page in Chrome or Edge on a Windows, macOS, Linux or ChromeOS computer.</p>
+
+<h2>1. Put the board in download mode</h2>
+<ol>
+<li>Unplug USB and hold <b>PWR</b> for about 6 seconds, until the board is off.</li>
+<li>Hold <b>BOOT</b>, connect USB to this computer, then release <b>BOOT</b>. The screen stays dark.</li>
+</ol>
+
+<h2>2. Choose what to install</h2>
+<fieldset id="modes">
+<label class="choice"><input type="radio" name="mode" value="update" checked><span><b>Update</b><span class="muted">FM-1 Flip is already on the board. Keeps saved Wi-Fi, favorites and files.</span></span></label>
+<label class="choice"><input type="radio" name="mode" value="full"><span><b>First installation or repair</b><span class="muted">Replaces the factory firmware. Clears saved Wi-Fi and favorites.</span></span></label>
+</fieldset>
+
+<h2>3. Install</h2>
+<p>Choose <b>USB JTAG/serial debug unit</b> when the browser asks for a device.</p>
+<button id="install" type="button">Connect and install</button>
+<progress id="progress" max="100" value="0" aria-label="Installation progress" hidden></progress>
+<p id="status" role="status"></p>
+<details><summary>Technical log</summary><pre id="log"></pre></details>
+
+<h2>If it doesn't work</h2>
+<ul>
+<li><b>No device in the list:</b> <b>BOOT</b> was probably not held while USB was connected. Repeat step 1. A charge-only cable also gives an empty list.</li>
+<li><b>The board keeps restarting:</b> repeat step 1, then choose <b>First installation or repair</b>.</li>
+<li><b>Port in use:</b> close other flashing tools, serial monitors and tabs.</li>
+</ul>
+<p class="muted">Prefer the command line, or need the controls? See the <a href="https://github.com/merlin1974-ui/fm1-flip/blob/main/docs/WAVESHARE-206.md">board guide</a>.</p>
+<script type="module" src="flasher.js"></script>
+</body>
+</html>
