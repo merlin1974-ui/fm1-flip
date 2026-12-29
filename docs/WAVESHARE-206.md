@@ -14,6 +14,12 @@ This build targets the **Waveshare ESP32-S3-Touch-AMOLED-2.06** (410 × 502 touc
 - A plain, passive USB-C to USB-C **data** cable. Active and charge-only cables do not work, as on the StickS3.
 - An FM-1 with a charged battery. The board does not supply power on its USB-C port and the FM-1 does not need it to.
 
+## Install from the browser
+
+Open the [web installer](https://merlin1974-ui.github.io/fm1-flip/flasher/) in Chrome or Edge on a computer and follow its three steps. It offers a full installation and an update that keeps saved Wi-Fi and favorites, checks that the board fits, and verifies what it wrote. The sections below do the same from the command line.
+
+The page is in [`flasher/`](../flasher) and always installs the files in `firmware/waveshare-206` on the `main` branch. When you replace those files, update `SHA256SUMS` in the same commit, or the page refuses to install them. To host it on another fork, open **Settings → Pages**, choose **Deploy from a branch**, then `main` and `/ (root)`.
+
 ## Firmware files
 
 Both files are in [`firmware/waveshare-206`](../firmware/waveshare-206), with checksums in `SHA256SUMS`. On GitHub, open a file and choose **Download raw file**.
