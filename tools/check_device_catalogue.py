@@ -38,7 +38,7 @@ def device_parser():
     return '#include "device_catalogue_adapter.hpp"\n' + parser + '\n#include "device_catalogue_main.hpp"\n'
 
 
-def fixture():
+def fixture(entries=217):
     # 217 entries deliberately crosses both the former 96-entry cap and the
     # 16-entry web page; optional metadata crosses the old 16 KiB parser limit.
     return {'license': {'license': 'CC-BY-4.0'}, 'updated': '2026-11-15T00:00:00Z',
@@ -46,22 +46,31 @@ def fixture():
                 repo='maker/project', author='Maker', what='Firmware description',
                 release='https://github.com/maker/project/releases/'+('tag/v1' if i < 196 else 'latest'),
                 tag='v1', assetPkg=r'firmware-[\d.]+\.fwsc', kind=['effect'], size=128, pkg='fw/package.fwsc', sha256='a'*64, card='fw/cards/test.w640.webp' if i==0 else None, installs=42 if i==0 else True if i==1 else -1 if i==2 else 2147483648 if i==3 else None)
-                for i in range(217)], 'creators': {'ignored': 'x'*20000}}
+                for i in range(entries)], 'creators': {'ignored': 'x'*20000}}
 
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('--cache', type=Path)
+    args.add_argument('--define', action='append', default=[], help='board macro, for example FM1_WAVESHARE_206')
     options = args.parse_args()
     headers = json_headers()
     if not headers:
         raise SystemExit('ArduinoJson headers unavailable; run PlatformIO once to install firmware dependencies')
-    raw = json.loads(options.cache.read_text())['catalogue'] if options.cache else fixture()
+    if options.cache:
+        check(json.loads(options.cache.read_text())['catalogue'], headers, options.define)
+    else:
+        check(fixture(), headers)
+        # Larger than the limits of the boards without spare memory.
+        check(fixture(1500), headers, ['FM1_WAVESHARE_206'])
+
+
+def check(raw, headers, defines=()):
     with tempfile.TemporaryDirectory(prefix='fm1-device-parser-') as name:
         tmp = Path(name)
         (tmp / 'parser.cpp').write_text(device_parser())
         (tmp / 'source.json').write_text(json.dumps(raw))
-        subprocess.run(['c++', '-std=c++17', '-I'+str(headers.parent), '-I'+str(ROOT/'test'),
+        subprocess.run(['c++', '-std=c++17', *('-D'+name for name in defines), '-I'+str(headers.parent), '-I'+str(ROOT/'test'),
                         str(tmp/'parser.cpp'), '-o', str(tmp/'parser')], check=True)
         subprocess.run([str(tmp/'parser'), str(tmp/'source.json'), str(len(raw['firmwares']))], check=True)
 

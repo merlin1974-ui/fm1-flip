@@ -4,7 +4,7 @@ import pathlib, subprocess, tempfile, sys
 root = pathlib.Path(__file__).resolve().parents[1]
 subprocess.run([sys.executable, '-m', 'unittest', 'discover', '-s', 'test', '-p', 'test_*.py', '-v'], cwd=root, check=True)
 with tempfile.TemporaryDirectory(prefix='fm1-check-') as tmp:
-    for name, sources in [('gallery', ['test/test_gallery.cpp']), ('core', ['src/core/package.cpp', 'test/test_core.cpp']), ('confirmation', ['test/test_confirmation.cpp']), ('midi', ['src/core/midi.cpp', 'test/test_midi.cpp']), ('writer', ['src/core/package.cpp', 'src/core/writer.cpp', 'test/test_writer.cpp'])]:
+    for name, sources in [('gallery', ['test/test_gallery.cpp']), ('core', ['src/core/package.cpp', 'test/test_core.cpp']), ('confirmation', ['test/test_confirmation.cpp']), ('touch', ['src/device/presentation.cpp', 'src/device/touch_ui.cpp', 'test/test_touch.cpp']), ('midi', ['src/core/midi.cpp', 'test/test_midi.cpp']), ('writer', ['src/core/package.cpp', 'src/core/writer.cpp', 'test/test_writer.cpp'])]:
         if not all((root / source).exists() for source in sources):
             raise SystemExit('Missing required test sources for ' + name)
         binary = str(pathlib.Path(tmp) / name)

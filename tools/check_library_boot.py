@@ -7,7 +7,7 @@ s=(root/'src/device/app.cpp').read_text()
 start=s.index('uint32_t packagePathKey(') if 'uint32_t packagePathKey(' in s else s.index('void loadCatalogue(){')
 fn=s[start:s.index('void saveFavorites(){')]
 fn=fn.replace('.isEmpty()', '.empty()').replace('name.endsWith(".fwsc")','endsWith(name,".fwsc")').replace('name.startsWith(".")', "(!name.empty()&&name.front()=='.')").replace("name.substring(name.lastIndexOf('/')+1)","basename(name)")
-ref=s[s.index('struct EntryIndex {'):s.index('EntryIndex entryIndex[')]
+ref_start=s.index('struct EntryIndex {');ref=s[ref_start:s.index('\n',ref_start)]
 headers=next((root/'.pio/libdeps').glob('*/ArduinoJson/src/ArduinoJson.h'))
 with tempfile.TemporaryDirectory(prefix='fm1-boot-') as name:
  p=Path(name)

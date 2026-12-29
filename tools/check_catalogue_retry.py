@@ -24,7 +24,7 @@ time_t fakeTime(void*){return nowValue;}
 struct Preferences{void begin(const char*,bool){}bool remove(const char* k){numbers.erase(k);return true;}String getString(const char* k){return strings[k];}void putString(const char* k,const String& v){strings[k]=v;}uint64_t getULong64(const char* k,int){return numbers[k];}void putULong64(const char* k,uint64_t n){numbers[k]=n;}};
 struct File{bool valid=true;operator bool()const{return valid;}void close(){}};
 namespace fs{struct FS{File open(const char*){return {true};}File open(const String&,int=0){return {canOpen};}void remove(const String&){} };}
-constexpr int FILE_WRITE=1,RAW_LIMIT=100;constexpr char HUB[]="fixture";
+constexpr int FILE_WRITE=1,HUB_RESPONSE_BYTES=100;constexpr char HUB[]="fixture";
 String networkPreflight(){return readiness;}String clip(String s,size_t){return s;}
 String scanCatalogue(File&){return validCache?"":"Invalid cache";}
 String get(fs::FS&,const char*,const String&,int,NetworkProgress,Preferences*,bool,ScratchSpace){++requests;return response;}

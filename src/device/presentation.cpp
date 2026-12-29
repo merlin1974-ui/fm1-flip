@@ -25,6 +25,10 @@ uint64_t fingerprint(const Frame& frame) {
     }
     add(std::to_string(frame.completed)); add(std::to_string(frame.total));
     add(frame.busy ? "1" : "0"); add(frame.warning ? "1" : "0"); add(frame.connected ? "1" : "0"); add(frame.wifiConnected ? "1" : "0");
+    add(frame.action); add(frame.notice);
+    for (long long value : {(long long)frame.firstRow, (long long)frame.rowTotal, (long long)frame.canBack, (long long)frame.canCancel,
+                            (long long)frame.battery, (long long)frame.pressedHit, (long long)frame.pressedValue,
+                            (long long)frame.holdPercent, (long long)frame.keyPage}) add(std::to_string(value));
     return hash;
 }
 

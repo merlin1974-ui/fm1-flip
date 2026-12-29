@@ -23,7 +23,20 @@ struct Frame {
     std::vector<Row> rows;
     uint32_t completed = 0, total = 0;
     bool busy = false, warning = false, connected = false, wifiConnected = false;
+    // Used only by touch boards (touch_ui.cpp); render() below ignores these.
+    std::string action, notice;
+    size_t firstRow = 0, rowTotal = 0;
+    bool canBack = false, canCancel = false;
+    int battery = -1, pressedHit = 0, pressedValue = 0;
+    unsigned holdPercent = 0, keyPage = 0;
 };
+
+// Rows of a list that are on screen at once.
+#ifdef FM1_TOUCH
+constexpr size_t LIST_ROWS = 4;
+#else
+constexpr size_t LIST_ROWS = 3;
+#endif
 
 class Canvas {
 public:
